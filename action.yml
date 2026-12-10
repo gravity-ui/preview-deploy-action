@@ -7,7 +7,7 @@ inputs:
     description: ID of your project
     required: true
   github-token:
-    description: PAT of a GitHub user which maintains PR's deploy comment
+    description: Token of a GitHub user or app which maintains the PR description footer
     required: true
   s3-key-id:
     description: S3 key ID
@@ -26,7 +26,10 @@ runs:
       run-id: ${{ github.event.workflow_run.id }}
   - name: Extract PR Number
     id: pr
-    run: echo "::set-output name=id::$(<pr/pr-id.txt)"
+    run: |
+      id="$(<pr/pr-id.txt)"
+      [[ "$id" =~ ^[0-9]+$ ]] || { echo "Invalid PR number: $id"; exit 1; }
+      echo "id=$id" >> "$GITHUB_OUTPUT"
     shell: bash
   - name: Upload to S3
     uses: gravity-ui/upload-to-s3-action@v1
@@ -38,10 +41,10 @@ runs:
       s3-key-id: ${{ inputs.s3-key-id }}
       s3-secret-key: ${{ inputs.s3-secret-key }}
       region: ru-central1
-  - name: Create Comment
-    uses: marocchino/sticky-pull-request-comment@v2
+  - name: Update PR Footer
+    uses: gravity-ui/pr-footer-action@v1
     with:
-      GITHUB_TOKEN: ${{ inputs.github-token }}
-      header: preview
+      github-token: ${{ inputs.github-token }}
       number: ${{ steps.pr.outputs.id }}
-      message: '[Preview](https://preview.gravity-ui.com/${{ inputs.project }}/${{ steps.pr.outputs.id }}/) is ready.'
+      key: preview
+      message: '🎨 [Storybook](https://preview.gravity-ui.com/${{ inputs.project }}/${{ steps.pr.outputs.id }}/)'
